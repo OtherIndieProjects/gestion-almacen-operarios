@@ -1,0 +1,67 @@
+<Window x:Class="GestionAlmacenOperarios.PC.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Operarios de nave"
+        Width="1180"
+        Height="760"
+        MinWidth="960"
+        MinHeight="640"
+        Background="{StaticResource Paper}"
+        FontFamily="Segoe UI"
+        WindowStartupLocation="CenterScreen"
+        Closing="OnClosing">
+    <Grid>
+        <Grid x:Name="LoginView" Margin="0">
+            <Border Width="420" Padding="32" Background="White" CornerRadius="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.12"/>
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Operarios de nave" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                    <TextBlock Text="Recepción, ubicación y preparación. Los datos viven en Logi Compass." Margin="0,8,0,20" Foreground="#5C6B7A" TextWrapping="Wrap"/>
+                    <TextBlock Text="Servidor"/>
+                    <TextBox x:Name="HostBox" Text="127.0.0.1" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="Puerto"/>
+                    <TextBox x:Name="PortBox" Text="5088" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="El departamento lo pone tu ficha al entrar"/>
+                    <ComboBox x:Name="DepartmentBox" Margin="0,4,0,10" Padding="6" SelectedIndex="0" IsEnabled="False">
+                        <ComboBoxItem Content="productos"/>
+                        <ComboBoxItem Content="vehiculos"/>
+                    </ComboBox>
+                    <TextBlock Text="Usuario"/>
+                    <TextBox x:Name="UserBox" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="Contraseña"/>
+                    <PasswordBox x:Name="PasswordBox" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="Báscula COM"/>
+                    <TextBox x:Name="ScalePortBox" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="Baudios"/>
+                    <TextBox x:Name="ScaleBaudBox" Text="9600" Margin="0,4,0,10" Padding="8"/>
+                    <TextBlock Text="Impresora ZPL"/>
+                    <TextBox x:Name="LabelPrinterBox" Margin="0,4,0,16" Padding="8"/>
+                    <Button Content="Entrar" Click="OnLogin" Padding="12" Background="{StaticResource Teal}" Foreground="White" BorderThickness="0" FontSize="16"/>
+                    <TextBlock x:Name="LoginError" Margin="0,12,0,0" Foreground="#B91C1C" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Grid x:Name="ShellView" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="248"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{StaticResource Ink}">
+                <DockPanel Margin="16">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,8,0,20">
+                        <TextBlock Text="NAVE" Foreground="#99F6E4" FontSize="12" FontWeight="Bold"/>
+                        <TextBlock x:Name="RoleText" Foreground="White" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                        <TextBlock x:Name="WhoText" Foreground="#CBD5E1" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Bottom" Content="Puesto de trabajo" Click="OnDevices" Margin="0,12,0,0" Padding="10" Background="#134E4A" Foreground="White" BorderThickness="0"/>
+                    <StackPanel x:Name="MenuHost"/>
+                </DockPanel>
+            </Border>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="WorkHost" Margin="32,28"/>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,10 @@
+<Application x:Class="GestionAlmacenOperarios.PC.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#0F2744"/>
+        <SolidColorBrush x:Key="Teal" Color="#0F766E"/>
+        <SolidColorBrush x:Key="Paper" Color="#F4F7FB"/>
+    </Application.Resources>
+</Application>
