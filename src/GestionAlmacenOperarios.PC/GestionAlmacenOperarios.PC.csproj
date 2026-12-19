@@ -7,8 +7,9 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>GestionAlmacenOperarios.PC</RootNamespace>
     <AssemblyName>GestionAlmacenOperarios.PC</AssemblyName>
-    <Product>Operarios de nave</Product>
-    <Version>1.0.0</Version>
+    <Product>GestionAlmacenOperarios</Product>
+    <ApplicationIcon>Assets\GestionAlmacenOperarios.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GestionAlmacenOperarios.Shared\GestionAlmacenOperarios.Shared.csproj" />

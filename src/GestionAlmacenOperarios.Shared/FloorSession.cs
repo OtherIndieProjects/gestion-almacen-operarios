@@ -2,7 +2,10 @@ namespace GestionAlmacenOperarios.Shared;
 
 public static class FloorSession
 {
-    public static IReadOnlyList<string> MenuFor(IEnumerable<string> roles)
+    public static IReadOnlyList<string> MenuFor(IEnumerable<string> roles) =>
+        MenuFor(roles, null);
+
+    public static IReadOnlyList<string> MenuFor(IEnumerable<string> roles, IEnumerable<string>? permissions)
     {
         var set = new HashSet<string>(StringComparer.Ordinal);
         foreach (var role in roles)
@@ -13,6 +16,13 @@ public static class FloorSession
             }
         }
 
+        if (permissions is not null)
+        {
+            var held = new HashSet<string>(permissions, StringComparer.Ordinal);
+            set.RemoveWhere(item => !Allows(item, held));
+            set.Add("Inicio");
+        }
+
         if (set.Count == 0)
         {
             return ["Inicio"];
@@ -20,6 +30,29 @@ public static class FloorSession
 
         return Order.Where(set.Contains).ToArray();
     }
+
+    private static bool Allows(string item, HashSet<string> permissions) => item switch
+    {
+        "Inicio" => true,
+        "Llegadas" => permissions.Contains("Stock.Read"),
+        "Recepción" => permissions.Contains("GoodsReceipt.Post"),
+        "Movimientos" => permissions.Contains("Stock.Transfer") || permissions.Contains("Stock.Read"),
+        "Preparación" => permissions.Contains("SalesOrder.Prepare"),
+        "Compañeros" => permissions.Contains("Chat.Read"),
+        "Expedición" => permissions.Contains("Delivery.Post"),
+        "CMR" => permissions.Contains("Cmr.Manage"),
+        "Albaranes" => permissions.Contains("DeliveryNote.Manage"),
+        "Calidad" => permissions.Contains("Stock.Adjust"),
+        "Fabricación" => permissions.Contains("Production.Complete"),
+        "Devoluciones" => permissions.Contains("Return.Manage"),
+        "Inventario" => permissions.Contains("Stock.Count") || permissions.Contains("Stock.Read"),
+        "Cierres" => permissions.Contains("SalesOrder.Close"),
+        "Transportistas" => permissions.Contains("Carrier.Manage"),
+        "Informes" => permissions.Contains("Report.Read"),
+        "Aprobaciones" => permissions.Contains("Approval.Decide"),
+        "Facturas" => permissions.Contains("Invoice.Issue") || permissions.Contains("Invoice.Print"),
+        _ => false,
+    };
 
     public static string TitleFor(IEnumerable<string> roles)
     {

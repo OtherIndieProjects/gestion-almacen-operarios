@@ -7,17 +7,17 @@
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>Operarios</ApplicationTitle>
+    <ApplicationTitle>GestionAlmacenOperarios</ApplicationTitle>
     <ApplicationId>com.gestionalmacenoperarios</ApplicationId>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <MauiVersion>9.0.120</MauiVersion>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <CheckEolWorkloads>false</CheckEolWorkloads>
   </PropertyGroup>
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#0F2744" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F2744" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F2744" BaseSize="128,128" />
   </ItemGroup>
   <ItemGroup>

@@ -11,6 +11,7 @@ public sealed class LogiFloorClient : IDisposable
     private string _base = "http://127.0.0.1:5088";
 
     public string AccessToken { get; private set; } = "";
+    private string _refresh = "";
     public string Origin => _base;
     public Guid UserId { get; private set; }
     public string UserName { get; private set; } = "";
@@ -22,13 +23,43 @@ public sealed class LogiFloorClient : IDisposable
 
     public void Use(string host, int port)
     {
-        var trimmed = host.Trim().TrimEnd('/');
-        if (!trimmed.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        var text = (host ?? string.Empty).Trim();
+        if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            trimmed = "http://" + trimmed;
+            var trimmed = text.TrimEnd('/');
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+                && (uri.Port != 80 && uri.Port != 443 || trimmed.Contains(':', StringComparison.Ordinal)))
+            {
+                if (!uri.IsDefaultPort || trimmed.Contains($":{uri.Port}", StringComparison.Ordinal))
+                {
+                    _base = trimmed;
+                    return;
+                }
+            }
+
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out uri))
+            {
+                var effective = port is > 0 and < 65536 ? port : (uri.Scheme == "https" ? 443 : 80);
+                _base = effective is 80 or 443
+                    ? $"{uri.Scheme}://{uri.Host}"
+                    : $"{uri.Scheme}://{uri.Host}:{effective}";
+                return;
+            }
         }
 
-        _base = $"{trimmed}:{port}";
+        var hostOnly = text.Trim('/')
+            .Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase);
+        if (hostOnly.Contains(':', StringComparison.Ordinal)
+            && Uri.TryCreate($"http://{hostOnly}", UriKind.Absolute, out var hostWithPort))
+        {
+            _base = $"{hostWithPort.Scheme}://{hostWithPort.Host}:{hostWithPort.Port}";
+            return;
+        }
+
+        var p = port is > 0 and < 65536 ? port : 5088;
+        _base = $"http://{hostOnly}:{p}";
     }
 
     public async Task LoginAsync(string userName, string password, CancellationToken cancellationToken = default)
@@ -46,6 +77,9 @@ public sealed class LogiFloorClient : IDisposable
 
         using var doc = JsonDocument.Parse(body);
         AccessToken = doc.RootElement.GetProperty("accessToken").GetString() ?? "";
+        _refresh = doc.RootElement.TryGetProperty("refreshToken", out var refresh)
+            ? refresh.GetString() ?? ""
+            : "";
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         using var me = await _http.GetAsync(_base + "/api/v1/internal/me", cancellationToken);
         var meBody = await me.Content.ReadAsStringAsync(cancellationToken);
@@ -115,7 +149,7 @@ public sealed class LogiFloorClient : IDisposable
 
     public async Task<string> GetTextAsync(string path, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(_base + path, cancellationToken);
+        using var response = await GetRawAsync(_base + path, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -143,7 +177,7 @@ public sealed class LogiFloorClient : IDisposable
             request.Content = JsonContent.Create(payload, options: Json);
         }
 
-        using var response = await _http.SendAsync(request, cancellationToken);
+        using var response = await SendRawAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -155,7 +189,7 @@ public sealed class LogiFloorClient : IDisposable
 
     public async Task<byte[]> GetBytesAsync(string path, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(_base + path, cancellationToken);
+        using var response = await GetRawAsync(_base + path, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -166,6 +200,78 @@ public sealed class LogiFloorClient : IDisposable
     }
 
     public void Dispose() => _http.Dispose();
+
+    private async Task<HttpResponseMessage> GetRawAsync(string url, CancellationToken cancellationToken)
+    {
+        var response = await _http.GetAsync(url, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && await TryRefreshAsync(cancellationToken))
+        {
+            response.Dispose();
+            response = await _http.GetAsync(url, cancellationToken);
+        }
+
+        return response;
+    }
+
+    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var payload = request.Content is null
+            ? null
+            : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+        var media = request.Content?.Headers.ContentType?.MediaType;
+
+        HttpRequestMessage Copy()
+        {
+            var message = new HttpRequestMessage(request.Method, request.RequestUri);
+            if (payload is not null)
+            {
+                message.Content = new ByteArrayContent(payload);
+                if (media is not null)
+                {
+                    message.Content.Headers.ContentType = new MediaTypeHeaderValue(media);
+                }
+            }
+
+            return message;
+        }
+
+        var response = await _http.SendAsync(Copy(), cancellationToken);
+        if (response.StatusCode != System.Net.HttpStatusCode.Unauthorized || !await TryRefreshAsync(cancellationToken))
+        {
+            return response;
+        }
+
+        response.Dispose();
+        return await _http.SendAsync(Copy(), cancellationToken);
+    }
+
+    private async Task<bool> TryRefreshAsync(CancellationToken cancellationToken)
+    {
+        if (_refresh.Length == 0)
+        {
+            return false;
+        }
+
+        using var response = await _http.PostAsJsonAsync(
+            _base + "/api/v1/internal/auth/refresh",
+            new { refreshToken = _refresh },
+            Json,
+            cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return false;
+        }
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        AccessToken = doc.RootElement.GetProperty("accessToken").GetString() ?? "";
+        if (doc.RootElement.TryGetProperty("refreshToken", out var next))
+        {
+            _refresh = next.GetString() ?? _refresh;
+        }
+
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+        return AccessToken.Length > 0;
+    }
 
     private async Task<JsonDocument> GetAsync(string path, CancellationToken cancellationToken)
     {

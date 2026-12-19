@@ -1,17 +1,21 @@
+using GestionAlmacenOperarios.Mobile.Services;
 using GestionAlmacenOperarios.Shared;
 
 namespace GestionAlmacenOperarios.Mobile;
 
 public sealed class LoginPage : ContentPage
 {
-    private readonly Entry _host = new() { Text = "127.0.0.1" };
-    private readonly Entry _port = new() { Text = "5088", Keyboard = Keyboard.Numeric };
+    private readonly PuestoAppSettings _settings = new();
+    private readonly Entry _host = new();
+    private readonly Entry _port = new() { Keyboard = Keyboard.Numeric };
     private readonly Entry _user = new();
     private readonly Entry _password = new() { IsPassword = true };
     private readonly Label _error = new() { TextColor = Colors.DarkRed };
 
     public LoginPage()
     {
+        _host.Text = _settings.ServerHost;
+        _port.Text = _settings.ServerPort.ToString();
         Title = "Operarios";
         BackgroundColor = Color.FromArgb("#F4F7FB");
         var enter = new Button
@@ -56,7 +60,9 @@ public sealed class LoginPage : ContentPage
                 port = 5088;
             }
 
-            App.Client.Use(_host.Text ?? "127.0.0.1", port);
+            _settings.ServerHost = _host.Text ?? "127.0.0.1";
+            _settings.ServerPort = port;
+            App.Client.Use(_settings.ServerHost, port);
             await App.Client.LoginAsync(_user.Text?.Trim() ?? "", _password.Text ?? "");
             await Navigation.PushAsync(new MenuPage());
         }
@@ -81,7 +87,7 @@ public sealed class MenuPage : ContentPage
             Text = App.Client.DisplayName + " · " + (App.Client.Department.Length == 0 ? "sin departamento en la ficha" : App.Client.Department),
             TextColor = Colors.Gray,
         });
-        foreach (var name in FloorSession.MenuFor(App.Client.Roles))
+        foreach (var name in FloorSession.MenuFor(App.Client.Roles, App.Client.Permissions))
         {
             stack.Add(Big(name));
         }

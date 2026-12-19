@@ -1,7 +1,7 @@
 <Window x:Class="GestionAlmacenOperarios.PC.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Operarios de nave"
+        Title="GestionAlmacenOperarios"
         Width="1180"
         Height="760"
         MinWidth="960"
@@ -32,12 +32,7 @@
                     <TextBox x:Name="UserBox" Margin="0,4,0,10" Padding="8"/>
                     <TextBlock Text="Contraseña"/>
                     <PasswordBox x:Name="PasswordBox" Margin="0,4,0,10" Padding="8"/>
-                    <TextBlock Text="Báscula COM"/>
-                    <TextBox x:Name="ScalePortBox" Margin="0,4,0,10" Padding="8"/>
-                    <TextBlock Text="Baudios"/>
-                    <TextBox x:Name="ScaleBaudBox" Text="9600" Margin="0,4,0,10" Padding="8"/>
-                    <TextBlock Text="Impresora ZPL"/>
-                    <TextBox x:Name="LabelPrinterBox" Margin="0,4,0,16" Padding="8"/>
+                    <TextBlock Text="La etiqueta se imprime en el puesto del almacén o de la campa." Margin="0,4,0,16" TextWrapping="Wrap" Foreground="#5C6B7A"/>
                     <Button Content="Entrar" Click="OnLogin" Padding="12" Background="{StaticResource Teal}" Foreground="White" BorderThickness="0" FontSize="16"/>
                     <TextBlock x:Name="LoginError" Margin="0,12,0,0" Foreground="#B91C1C" TextWrapping="Wrap"/>
                 </StackPanel>

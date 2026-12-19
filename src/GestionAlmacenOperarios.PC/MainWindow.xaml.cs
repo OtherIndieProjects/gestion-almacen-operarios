@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,7 +12,6 @@ public partial class MainWindow : Window
 {
     private readonly LogiFloorClient _client = new();
     private readonly Dictionary<string, TextBox> _fields = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ScalePort _scale;
     private PuestoSettings _puesto = PuestoSettings.Load();
     private IAsyncDisposable? _watch;
     private string _screen = "Inicio";
@@ -18,11 +19,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _scale = new ScalePort(FloorDevices.PublishScan);
-        ScalePortBox.Text = _puesto.ScalePort;
-        ScaleBaudBox.Text = _puesto.ScaleBaud.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        LabelPrinterBox.Text = _puesto.LabelPrinter;
-        ApplyScalePort();
+        HostBox.Text = _puesto.ServerHost;
+        PortBox.Text = _puesto.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         FloorDevices.ScanReceived += OnScan;
     }
 
@@ -30,27 +28,17 @@ public partial class MainWindow : Window
     {
         ReadPuesto();
         _puesto.Save();
-        _scale.Dispose();
     }
 
     private void ReadPuesto()
     {
-        _puesto.ScalePort = (ScalePortBox.Text ?? "").Trim();
-        _puesto.ScaleBaud = int.TryParse(ScaleBaudBox.Text, out var baud) ? baud : 9600;
-        _puesto.LabelPrinter = (LabelPrinterBox.Text ?? "").Trim();
-    }
+        _puesto.ServerHost = (HostBox.Text ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(_puesto.ServerHost))
+        {
+            _puesto.ServerHost = "127.0.0.1";
+        }
 
-    private void ApplyScalePort()
-    {
-        ReadPuesto();
-        try
-        {
-            _scale.Open(_puesto.ScalePort, _puesto.ScaleBaud);
-        }
-        catch (Exception ex)
-        {
-            LoginError.Text = ex.Message;
-        }
+        _puesto.ServerPort = int.TryParse(PortBox.Text, out var port) ? port : 5088;
     }
 
     private async void OnLogin(object sender, RoutedEventArgs e)
@@ -65,14 +53,13 @@ public partial class MainWindow : Window
 
             ReadPuesto();
             _puesto.Save();
-            ApplyScalePort();
             _client.Use(HostBox.Text, port);
             await _client.LoginAsync(UserBox.Text.Trim(), PasswordBox.Password);
             RoleText.Text = FloorSession.TitleFor(_client.Roles);
             var departmentText = _client.Department.Length == 0 ? "sin departamento en la ficha" : _client.Department;
             WhoText.Text = $"{_client.DisplayName} · {departmentText}";
             MenuHost.Children.Clear();
-            foreach (var name in FloorSession.MenuFor(_client.Roles))
+            foreach (var name in FloorSession.MenuFor(_client.Roles, _client.Permissions))
             {
                 var button = MenuButton(name);
                 var captured = name;
@@ -286,13 +273,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task QueueLabelAsync(string zpl)
+    {
+        var owner = _client.Department == "vehiculos" ? "vehiculos" : "productos";
+        using var doc = JsonDocument.Parse(await _client.GetTextAsync($"/api/v1/internal/devices?ownerApp={owner}"));
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        Guid? printer = null;
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            if (item.TryGetProperty("kind", out var kind)
+                && string.Equals(kind.GetString(), "printer", StringComparison.OrdinalIgnoreCase))
+            {
+                printer = item.GetProperty("id").GetGuid();
+                break;
+            }
+        }
+
+        if (printer is not Guid id)
+        {
+            return;
+        }
+
+        await _client.SendAsync(
+            HttpMethod.Post,
+            $"/api/v1/internal/devices/{id:D}/print-jobs",
+            new { payload = zpl });
+    }
+
     private async Task OpenFile(string path, string fileName)
     {
         if (!string.IsNullOrWhiteSpace(_puesto.LabelPrinter)
             && path.Contains("/label.png", StringComparison.OrdinalIgnoreCase))
         {
             var zpl = await _client.GetTextAsync(path.Replace("/label.png", "/label.zpl", StringComparison.OrdinalIgnoreCase));
-            RawPrinter.Send(_puesto.LabelPrinter, System.Text.Encoding.UTF8.GetBytes(zpl));
+            await QueueLabelAsync(zpl);
         }
 
         var bytes = await _client.GetBytesAsync(path);

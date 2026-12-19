@@ -16,6 +16,10 @@ public sealed class PuestoSettings
 
     public string LabelPrinter { get; set; } = "";
 
+    public string ServerHost { get; set; } = "127.0.0.1";
+
+    public int ServerPort { get; set; } = 5088;
+
     public static PuestoSettings Load()
     {
         try
@@ -32,6 +36,14 @@ public sealed class PuestoSettings
 
                     loaded.ScalePort ??= "";
                     loaded.LabelPrinter ??= "";
+                    loaded.ServerHost = string.IsNullOrWhiteSpace(loaded.ServerHost)
+                        ? "127.0.0.1"
+                        : loaded.ServerHost.Trim();
+                    if (loaded.ServerPort is <= 0 or >= 65536)
+                    {
+                        loaded.ServerPort = 5088;
+                    }
+
                     return loaded;
                 }
             }
